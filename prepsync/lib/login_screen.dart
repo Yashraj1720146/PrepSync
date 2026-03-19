@@ -1,4 +1,3 @@
-// lib/login_screen.dart
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:prepsync/create_profile_screen.dart';
@@ -9,9 +8,8 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:simple_animations/simple_animations.dart';
-
-// 1. IMPORT YOUR NEW API_CONFIG.DART FILE
-import 'package:prepsync/api_config.dart'; 
+import 'package:prepsync/api_config.dart';
+import 'package:shared_preferences/shared_preferences.dart'; // NEW IMPORT
 
 enum AuthMode { signup, login }
 
@@ -32,11 +30,15 @@ class _LoginScreenState extends State<LoginScreen> {
   final _passwordController = TextEditingController();
   final _forgotPasswordController = TextEditingController();
   
-  void _navigateOnSuccess(int userId, bool profileExists, {String? name}) {
-    final currentContext = context;
+  // --- NEW: SAVE SESSION LOGIC ---
+  Future<void> _navigateOnSuccess(int userId, bool profileExists, {String? name}) async {
+    // 1. Save User ID to Phone Storage
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('userId', userId);
+    
     if (!mounted) return;
     Navigator.pushReplacement(
-      currentContext,
+      context,
       MaterialPageRoute(
         builder: (context) => profileExists
             ? DashboardScreen(userId: userId)
@@ -50,8 +52,6 @@ class _LoginScreenState extends State<LoginScreen> {
     _formKey.currentState?.save();
     setState(() => _isLoading = true);
     
-    // 2. USE THE 'baseUrl' FROM YOUR CONFIG FILE
-    // No more hard-coded IP!
     String endpoint = _authMode == AuthMode.login ? '/login' : '/register';
     final url = '$baseUrl$endpoint';
 
@@ -60,7 +60,7 @@ class _LoginScreenState extends State<LoginScreen> {
         Uri.parse(url),
         headers: {'Content-Type': 'application/json'},
         body: json.encode({
-          'email': _emailController.text,
+          'email': _emailController.text.trim(), // Added trim() to prevent space errors
           'password': _passwordController.text,
         }),
       );
@@ -73,14 +73,14 @@ class _LoginScreenState extends State<LoginScreen> {
         _showSnackBar(responseData['message'], isError: true);
       } else {
         if (_authMode == AuthMode.login) {
-          _navigateOnSuccess(responseData['user_id'], responseData['profile_exists']);
+          await _navigateOnSuccess(responseData['user_id'], responseData['profile_exists']);
         } else {
           _showSnackBar('Registration successful! Please log in.', isError: false);
           _switchAuthMode();
         }
       }
     } catch (e) {
-      _showSnackBar('Could not connect to the server. Is the backend running?', isError: true);
+      _showSnackBar('Connection Error: Is backend running?', isError: true);
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -89,13 +89,17 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _signInWithGoogle() async {
     setState(() => _isLoading = true);
     try {
-      final GoogleSignInAccount? googleUser = await GoogleSignIn().signIn();
+      // FORCE ACCOUNT SELECTION FIX:
+      // Ensures the user can choose an account every time they click the button
+      final GoogleSignIn googleSignIn = GoogleSignIn();
+      await googleSignIn.signOut(); 
+      
+      final GoogleSignInAccount? googleUser = await googleSignIn.signIn();
       if (googleUser == null) {
         if (mounted) setState(() => _isLoading = false);
         return;
       }
       
-      // 2. USE THE 'baseUrl' FROM YOUR CONFIG FILE
       const url = '$baseUrl/google-auth'; 
       final response = await http.post(
         Uri.parse(url),
@@ -114,7 +118,7 @@ class _LoginScreenState extends State<LoginScreen> {
         );
         await FirebaseAuth.instance.signInWithCredential(credential);
         
-        _navigateOnSuccess(
+        await _navigateOnSuccess(
           responseData['user_id'], 
           responseData['profile_exists'],
           name: googleUser.displayName,
@@ -123,7 +127,7 @@ class _LoginScreenState extends State<LoginScreen> {
          _showSnackBar(responseData['message'], isError: true);
       }
     } catch (e) {
-      _showSnackBar('Google Sign-In failed. Please try again.', isError: true);
+      _showSnackBar('Google Sign-In failed. Try again.', isError: true);
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -147,15 +151,18 @@ class _LoginScreenState extends State<LoginScreen> {
             child: const Text('Submit'),
             onPressed: () async {
               final dialogContext = ctx;
-              // 2. USE THE 'baseUrl' FROM YOUR CONFIG FILE
-              await http.post(
-                Uri.parse('$baseUrl/forgot-password'), // <-- FIXED
-                headers: {'Content-Type': 'application/json'},
-                body: json.encode({'email': _forgotPasswordController.text}),
-              );
-              if (!mounted) return;
-              Navigator.of(dialogContext).pop();
-              _showSnackBar('If an account exists, a reset link has been sent.', isError: false);
+              try {
+                await http.post(
+                  Uri.parse('$baseUrl/forgot-password'),
+                  headers: {'Content-Type': 'application/json'},
+                  body: json.encode({'email': _forgotPasswordController.text.trim()}),
+                );
+                if (!mounted) return;
+                Navigator.of(dialogContext).pop();
+                _showSnackBar('Reset link sent (if account exists).', isError: false);
+              } catch (e) {
+                print(e);
+              }
             },
           )
         ],
@@ -181,14 +188,14 @@ class _LoginScreenState extends State<LoginScreen> {
   
   @override
   Widget build(BuildContext context) {
-    // --- ALL THE UI CODE BELOW IS UNCHANGED ---
     return Scaffold(
+      // Gradient Background matched to new theme
       body: Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
-            colors: [Color(0xFF00A79D), Color(0xFF43C6AC)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
+            colors: [Color(0xFF0A2540), Color(0xFF1E3A5F)], // Professional Navy Gradient
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
           ),
         ),
         child: SafeArea(
@@ -209,104 +216,131 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Column(
                   children: [
                     const SizedBox(height: 20),
-                    const Icon(Icons.psychology_outlined, color: Colors.white, size: 60),
+                    const Icon(Icons.psychology, color: Colors.white, size: 70),
                     const SizedBox(height: 10),
                     Text(
                       'PrepSync',
-                      style: GoogleFonts.poppins(fontSize: 32, fontWeight: FontWeight.w700, color: Colors.white),
+                      style: GoogleFonts.poppins(fontSize: 36, fontWeight: FontWeight.w700, color: Colors.white),
                     ),
                     Text(
                       'Unlock Your Future.',
-                      style: GoogleFonts.poppins(fontSize: 16, color: const Color.fromRGBO(255, 255, 255, 0.8)),
+                      style: GoogleFonts.poppins(fontSize: 16, color: Colors.white70),
                     ),
-                    const SizedBox(height: 30),
-                    ClipPath(
-                      clipper: TopWaveClipper(),
-                      child: Container(
+                    const SizedBox(height: 40),
+                    
+                    // LOGIN CARD
+                    Container(
+                      margin: const EdgeInsets.symmetric(horizontal: 24),
+                      padding: const EdgeInsets.all(30),
+                      decoration: BoxDecoration(
                         color: Colors.white,
-                        width: double.infinity,
-                        padding: const EdgeInsets.fromLTRB(24, 50, 24, 24),
-                        child: Form(
-                          key: _formKey,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
+                        borderRadius: BorderRadius.circular(20),
+                        boxShadow: [
+                          BoxShadow(color: Colors.black.withOpacity(0.2), blurRadius: 15, offset: const Offset(0, 5))
+                        ],
+                      ),
+                      child: Form(
+                        key: _formKey,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              _authMode == AuthMode.login ? "Welcome Back" : "Create Account",
+                              textAlign: TextAlign.center,
+                              style: GoogleFonts.poppins(fontSize: 24, fontWeight: FontWeight.bold, color: const Color(0xFF0A2540)),
+                            ),
+                            const SizedBox(height: 25),
+                            
+                            TextFormField(
+                              controller: _emailController,
+                              keyboardType: TextInputType.emailAddress, // Shows @ on keyboard
+                              decoration: _buildInputDecoration(hint: 'Email', icon: Icons.email_outlined),
+                              validator: (value) {
+                                if (value == null || value.isEmpty) {
+                                  return 'Please enter an email';
+                                }
+                                // STRICT REGEX EMAIL VALIDATION
+                                bool isValid = RegExp(r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$").hasMatch(value.trim());
+                                if (!isValid) {
+                                  return 'Please enter a valid email address';
+                                }
+                                return null;
+                              },
+                            ),
+                            const SizedBox(height: 15),
+                            TextFormField(
+                              controller: _passwordController,
+                              obscureText: !_isPasswordVisible,
+                              decoration: _buildInputDecoration(
+                                hint: 'Password',
+                                icon: Icons.lock_outline,
+                              ).copyWith(
+                                suffixIcon: IconButton(
+                                  icon: Icon(_isPasswordVisible ? Icons.visibility_off : Icons.visibility, color: Colors.grey),
+                                  onPressed: () => setState(() => _isPasswordVisible = !_isPasswordVisible),
+                                ),
+                              ),
+                              validator: (value) => (value == null || value.length < 4) ? 'Min 4 chars required' : null,
+                            ),
+                            
+                            if (_authMode == AuthMode.signup) ...[
+                              const SizedBox(height: 15),
                               TextFormField(
-                                controller: _emailController,
-                                decoration: _buildInputDecoration(hint: 'Email', icon: Icons.email_outlined),
-                                validator: (value) {
-                                  if (value == null || !value.contains('@')) return 'Please enter a valid email.';
-                                  return null;
-                                },
+                                obscureText: true,
+                                decoration: _buildInputDecoration(hint: 'Confirm Password', icon: Icons.lock_outline),
+                                validator: (value) => (value != _passwordController.text) ? 'Passwords do not match' : null,
                               ),
-                              const SizedBox(height: 20),
-                              TextFormField(
-                                controller: _passwordController,
-                                obscureText: !_isPasswordVisible,
-                                decoration: _buildInputDecoration(
-                                  hint: 'Password',
-                                  icon: Icons.lock_outline,
-                                ).copyWith(
-                                  suffixIcon: IconButton(
-                                    icon: Icon(
-                                      _isPasswordVisible ? Icons.visibility_off : Icons.visibility,
-                                      color: Colors.grey,
-                                    ),
-                                    onPressed: () {
-                                      setState(() {
-                                        _isPasswordVisible = !_isPasswordVisible;
-                                      });
-                                    },
-                                  ),
-                                ),
-                                validator: (value) {
-                                  if (value == null || value.length < 4) return 'Password must be at least 4 characters.';
-                                  return null;
-                                },
-                              ),
-                              if (_authMode == AuthMode.signup) ...[
-                                const SizedBox(height: 20),
-                                TextFormField(
-                                  obscureText: true,
-                                  decoration: _buildInputDecoration(hint: 'Confirm Password', icon: Icons.lock_outline),
-                                  validator: (value) {
-                                    if (value != _passwordController.text) return 'Passwords do not match!';
-                                    return null;
-                                  },
-                                ),
-                              ],
-                              if (_authMode == AuthMode.login)
-                                Align(
-                                  alignment: Alignment.centerRight,
-                                  child: TextButton(
-                                    onPressed: _forgotPassword,
-                                    child: const Text('Forgot Password?'),
-                                  ),
-                                ),
-                              const SizedBox(height: 20),
-                              if (_isLoading)
-                                const Center(child: CircularProgressIndicator())
-                              else
-                                _buildLoginButton(),
-                              TextButton(
-                                onPressed: _switchAuthMode,
-                                child: Text(_authMode == AuthMode.login ? 'Don\'t have an account? Sign Up' : 'Already have an account? Login'),
-                              ),
-                              const SizedBox(height: 20),
-                                Row(
-                                children: <Widget>[
-                                  const Expanded(child: Divider()),
-                                  Padding(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                                    child: Text("OR", style: TextStyle(color: Colors.grey.shade600)),
-                                  ),
-                                  const Expanded(child: Divider()),
-                                ],
-                              ),
-                              const SizedBox(height: 20),
-                              _buildGoogleSignInButton(),
                             ],
-                          ),
+
+                            if (_authMode == AuthMode.login)
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: TextButton(
+                                  onPressed: _forgotPassword,
+                                  child: const Text('Forgot Password?', style: TextStyle(color: Colors.grey)),
+                                ),
+                              ),
+                            
+                            const SizedBox(height: 20),
+                            
+                            if (_isLoading)
+                              const Center(child: CircularProgressIndicator(color: Color(0xFF0A2540)))
+                            else
+                              ElevatedButton(
+                                onPressed: _submit,
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: const Color(0xFF00D4FF), // Secondary Cyan
+                                  foregroundColor: Colors.white,
+                                  padding: const EdgeInsets.symmetric(vertical: 15),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                ),
+                                child: Text(
+                                  _authMode == AuthMode.login ? 'LOGIN' : 'SIGN UP',
+                                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                                ),
+                              ),
+                            
+                            const SizedBox(height: 15),
+                            TextButton(
+                              onPressed: _switchAuthMode,
+                              child: Text(
+                                _authMode == AuthMode.login ? 'New here? Create Account' : 'Have an account? Login',
+                                style: const TextStyle(color: Color(0xFF0A2540), fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                            
+                            const Divider(height: 30),
+                            
+                            OutlinedButton.icon(
+                              icon: const FaIcon(FontAwesomeIcons.google, color: Colors.red),
+                              label: const Text('Sign in with Google', style: TextStyle(color: Colors.black87)),
+                              onPressed: _signInWithGoogle,
+                              style: OutlinedButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(vertical: 15),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -327,64 +361,10 @@ class _LoginScreenState extends State<LoginScreen> {
       filled: true,
       fillColor: Colors.grey.shade100,
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(30),
+        borderRadius: BorderRadius.circular(10),
         borderSide: BorderSide.none,
       ),
+      contentPadding: const EdgeInsets.symmetric(vertical: 16, horizontal: 20),
     );
   }
-
-  Widget _buildLoginButton() {
-    return GestureDetector(
-      onTap: _submit,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(30),
-          gradient: const LinearGradient(colors: [Color(0xFF00A79D), Color(0xFF43C6AC)]),
-        ),
-        child: Center(
-          child: Text(
-            _authMode == AuthMode.login ? 'LOGIN' : 'SIGN UP',
-            style: GoogleFonts.poppins(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildGoogleSignInButton() {
-    return Center(
-      child: OutlinedButton.icon(
-        icon: const FaIcon(FontAwesomeIcons.google, color: Colors.red),
-        label: Text('Sign in with Google', style: GoogleFonts.poppins(fontWeight: FontWeight.w600, color: Colors.black87)),
-        onPressed: _signInWithGoogle,
-        style: OutlinedButton.styleFrom(
-            backgroundColor: Colors.white,
-            minimumSize: const Size(double.infinity, 50),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
-            side: BorderSide(color: Colors.grey.shade300)
-        ),
-      ),
-    );
-  }
-}
-
-class TopWaveClipper extends CustomClipper<Path> {
-  @override
-  Path getClip(Size size) {
-    var path = Path();
-    path.lineTo(0, 20);
-    var firstControlPoint = Offset(size.width / 4, 0);
-    var firstEndPoint = Offset(size.width / 2.2, 25);
-    path.quadraticBezierTo(firstControlPoint.dx, firstControlPoint.dy, firstEndPoint.dx, firstEndPoint.dy);
-    var secondControlPoint = Offset(size.width * 3 / 4, 50);
-    var secondEndPoint = Offset(size.width, 20);
-    path.quadraticBezierTo(secondControlPoint.dx, secondControlPoint.dy, secondEndPoint.dx, secondEndPoint.dy);
-    path.lineTo(size.width, size.height);
-    path.lineTo(0, size.height);
-    path.close();
-    return path;
-  }
-  @override
-  bool shouldReclip(CustomClipper<Path> oldClipper) => false;
 }

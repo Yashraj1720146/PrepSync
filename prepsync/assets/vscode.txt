@@ -22,7 +22,7 @@ python app.py
 
 ---------------------------------------------------------------------------
 
---- PART 2: RUN ON PHYSICAL PHONE ---
+---- PART 2: RUN ON PHYSICAL PHONE ---
 (Terminal #2: Connect phone via USB. Enable USB Debugging in Settings)
 
 # 1. Confirm phone is detected
@@ -34,6 +34,7 @@ cd "C:\Users\yashr\Desktop\Final Year project\prepsync"
 # 3. Run with Windows Security Bypass
 flutter run --no-enable-impeller
 
+ 
 ---------------------------------------------------------------------------
 
 --- PART 3: RUN ON EMULATOR (PIXEL 9) ---

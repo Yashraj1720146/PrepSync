@@ -1,7 +1,4 @@
-// lib/api_config.dart
+// Your current correct IP from ipconfig
+const String yourLaptopIp = "192.168.136.145";
 
-// Updated this to your CURRENT IP from your recent ipconfig output.
-const String yourLaptopIp = "10.223.9.145";
-
-// This 'baseUrl' is automatically used by all other screens.
-const String baseUrl = "http://$yourLaptopIp:5000/api";
+const String baseUrl = 'https://prepsync-backend.onrender.com/api';

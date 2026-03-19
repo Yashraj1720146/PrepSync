@@ -4,8 +4,6 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:prepsync/dashboard_screen.dart';
-
-// 1. IMPORT YOUR NEW API_CONFIG.DART FILE
 import 'package:prepsync/api_config.dart';
 
 class CreateProfileScreen extends StatefulWidget {
@@ -38,6 +36,11 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
   String? _selectedGradYear;
   String? _selectedRole;
 
+  // Colors from your new Theme
+  final Color primaryNavy = const Color(0xFF0A2540);
+  final Color accentCyan = const Color(0xFF00D4FF);
+  final Color bgWhite = const Color(0xFFF8F9FC);
+
   final List<String> _qualifications = [
     'B.Tech / B.E. - Computer Science & Engineering',
     'B.Tech / B.E. - Information Technology',
@@ -69,15 +72,13 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
 
   Future<void> _submitProfile() async {
     if (!(_page3Key.currentState?.validate() ?? false)) {
-      _showSnackBar('Please fill all required fields on this page.');
+      _showSnackBar('Please fill all required fields on this page.', isError: true);
       return;
     }
     
     setState(() => _isLoading = true);
 
-    // 2. USE THE 'baseUrl' FROM YOUR CONFIG FILE
-    // No more hard-coded IP!
-    const url = '$baseUrl/create-profile';
+    final url = '$baseUrl/create-profile';
     try {
       final response = await http.post(
         Uri.parse(url),
@@ -103,19 +104,23 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
         );
       } else {
         final responseData = json.decode(response.body);
-        _showSnackBar(responseData['message'] ?? 'An error occurred.');
+        _showSnackBar(responseData['message'] ?? 'An error occurred.', isError: true);
       }
     } catch (e) {
-      _showSnackBar('Could not connect to the server.');
+      _showSnackBar('Could not connect to the server.', isError: true);
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
   }
   
-  void _showSnackBar(String message) {
+  void _showSnackBar(String message, {bool isError = false}) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), backgroundColor: Colors.redAccent),
+      SnackBar(
+        content: Text(message),
+        backgroundColor: isError ? Colors.redAccent : Colors.green,
+        behavior: SnackBarBehavior.floating,
+      ),
     );
   }
 
@@ -142,56 +147,72 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: bgWhite,
       appBar: AppBar(
-        title: Text('Setup Your Profile (${_currentPage + 1}/3)'),
-        backgroundColor: Colors.teal,
+        title: Text('Setup Profile (${_currentPage + 1}/3)', style: GoogleFonts.poppins(fontWeight: FontWeight.bold)),
+        backgroundColor: primaryNavy,
         foregroundColor: Colors.white,
+        elevation: 0,
         automaticallyImplyLeading: false,
       ),
       body: Column(
         children: [
+          // Progress Bar
           TweenAnimationBuilder<double>(
             duration: const Duration(milliseconds: 300),
             curve: Curves.easeInOut,
             tween: Tween<double>(begin: _currentPage / 3.0, end: (_currentPage + 1) / 3.0),
             builder: (context, value, _) => LinearProgressIndicator(
               value: value,
-              backgroundColor: const Color.fromRGBO(0, 150, 136, 0.2),
-              valueColor: const AlwaysStoppedAnimation<Color>(Colors.teal),
+              backgroundColor: Colors.grey[200],
+              valueColor: AlwaysStoppedAnimation<Color>(accentCyan),
+              minHeight: 6,
             ),
           ),
+          
           Expanded(
             child: PageView(
               controller: _pageController,
               onPageChanged: (page) => setState(() => _currentPage = page),
               physics: const NeverScrollableScrollPhysics(),
               children: [
-                _buildPage(key: _page1Key, title: 'Personal Details', children: _buildPageOne()),
-                _buildPage(key: _page2Key, title: 'Educational Background', children: _buildPageTwo()),
-                _buildPage(key: _page3Key, title: 'Career Goals', children: _buildPageThree()),
+                _buildPage(key: _page1Key, title: 'Personal Details', subtitle: "Let's get to know you", children: _buildPageOne()),
+                _buildPage(key: _page2Key, title: 'Education', subtitle: "Your academic journey", children: _buildPageTwo()),
+                _buildPage(key: _page3Key, title: 'Career Goals', subtitle: "What are you aiming for?", children: _buildPageThree()),
               ],
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.all(16.0),
+          
+          // Bottom Navigation Buttons
+          Container(
+            padding: const EdgeInsets.all(20.0),
+            color: Colors.white,
             child: Row(
-              // *** THIS IS THE LINE I FIXED (removed extra 'mainAxisAlignment:') ***
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 if (_currentPage > 0)
-                  TextButton.icon(onPressed: _previousPage, icon: const Icon(Icons.arrow_back), label: const Text('Previous')),
-                const Spacer(),
+                  TextButton.icon(
+                    onPressed: _previousPage, 
+                    icon: const Icon(Icons.arrow_back), 
+                    label: Text('Back', style: GoogleFonts.poppins(fontWeight: FontWeight.w600)),
+                    style: TextButton.styleFrom(foregroundColor: Colors.grey),
+                  )
+                else
+                  const SizedBox(width: 80), // Spacer
+
                 if (_isLoading)
-                  const CircularProgressIndicator()
+                  CircularProgressIndicator(color: accentCyan)
                 else
                   ElevatedButton.icon(
                     onPressed: _currentPage == 2 ? _submitProfile : _nextPage,
-                    icon: Icon(_currentPage == 2 ? Icons.check_circle_outline : Icons.arrow_forward),
+                    icon: Icon(_currentPage == 2 ? Icons.check_circle : Icons.arrow_forward),
                     label: Text(_currentPage == 2 ? 'Finish Setup' : 'Next'),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.teal,
+                      backgroundColor: primaryNavy,
                       foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                      padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 15),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      textStyle: GoogleFonts.poppins(fontWeight: FontWeight.bold),
                     ),
                   ),
               ],
@@ -202,14 +223,35 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
     );
   }
 
-  Widget _buildPage({required GlobalKey<FormState> key, required String title, required List<Widget> children}) {
+  Widget _buildPage({required GlobalKey<FormState> key, required String title, required String subtitle, required List<Widget> children}) {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24.0),
-      child: Form(key: key, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(title, style: GoogleFonts.poppins(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.teal)),
-        const SizedBox(height: 24),
-        ...children
-      ])),
+      child: Form(
+        key: key, 
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start, 
+          children: [
+            Text(title, style: GoogleFonts.poppins(fontSize: 28, fontWeight: FontWeight.bold, color: primaryNavy)),
+            Text(subtitle, style: GoogleFonts.poppins(fontSize: 14, color: Colors.grey)),
+            const SizedBox(height: 30),
+            ...children
+          ]
+        )
+      ),
+    );
+  }
+
+  // --- FORM FIELDS STYLING ---
+  InputDecoration _inputDeco(String label, {String? hint}) {
+    return InputDecoration(
+      labelText: label,
+      hintText: hint,
+      filled: true,
+      fillColor: Colors.white,
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.grey.shade200)),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: accentCyan, width: 1.5)),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
     );
   }
 
@@ -217,13 +259,13 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
     return [
       TextFormField(
         controller: _nameController,
-        decoration: const InputDecoration(labelText: 'Full Name*', border: OutlineInputBorder()),
+        decoration: _inputDeco('Full Name'),
         validator: (value) => (value == null || value.isEmpty) ? 'Please enter your name' : null,
       ),
-      const SizedBox(height: 16),
+      const SizedBox(height: 20),
       TextFormField(
         controller: _headlineController,
-        decoration: const InputDecoration(labelText: 'Profile Headline*', hintText: 'e.g., Aspiring Software Engineer', border: OutlineInputBorder()),
+        decoration: _inputDeco('Profile Headline', hint: 'e.g., Aspiring Software Engineer'),
         validator: (value) => (value == null || value.isEmpty) ? 'Please enter a headline' : null,
       ),
     ];
@@ -233,7 +275,7 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
     return [
       DropdownButtonFormField<String>(
         value: _selectedQualification,
-        decoration: const InputDecoration(labelText: 'Highest Qualification*', border: OutlineInputBorder()),
+        decoration: _inputDeco('Highest Qualification'),
         items: _qualifications.map((String value) {
           return DropdownMenuItem<String>(value: value, child: Text(value, overflow: TextOverflow.ellipsis));
         }).toList(),
@@ -242,34 +284,34 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
         isExpanded: true,
       ),
       if (_selectedQualification == 'Other') ...[
-        const SizedBox(height: 16),
+        const SizedBox(height: 20),
         TextFormField(
           controller: _otherQualificationController,
-          decoration: const InputDecoration(labelText: 'Please specify other qualification*', border: OutlineInputBorder()),
-          validator: (value) => (value == null || value.isEmpty) ? 'This field is required' : null,
+          decoration: _inputDeco('Specify Qualification'),
+          validator: (value) => (value == null || value.isEmpty) ? 'Required' : null,
         ),
       ],
-      const SizedBox(height: 16),
+      const SizedBox(height: 20),
       TextFormField(
         controller: _universityController,
-        decoration: const InputDecoration(labelText: 'College/University Name*', border: OutlineInputBorder()),
-        validator: (value) => (value == null || value.isEmpty) ? 'This field is required' : null,
+        decoration: _inputDeco('College/University Name'),
+        validator: (value) => (value == null || value.isEmpty) ? 'Required' : null,
       ),
-      const SizedBox(height: 16),
+      const SizedBox(height: 20),
       DropdownButtonFormField<String>(
         value: _selectedGradYear,
-        decoration: const InputDecoration(labelText: 'Graduation Year*', border: OutlineInputBorder()),
+        decoration: _inputDeco('Graduation Year'),
         items: _gradYears.map((String value) {
           return DropdownMenuItem<String>(value: value, child: Text(value));
         }).toList(),
         onChanged: (newValue) => setState(() => _selectedGradYear = newValue),
-        validator: (value) => value == null ? 'Please select a year' : null,
+        validator: (value) => value == null ? 'Required' : null,
       ),
-      const SizedBox(height: 16),
+      const SizedBox(height: 20),
       TextFormField(
         controller: _cityController,
-        decoration: const InputDecoration(labelText: 'City*', border: OutlineInputBorder()),
-        validator: (value) => (value == null || value.isEmpty) ? 'This field is required' : null,
+        decoration: _inputDeco('City'),
+        validator: (value) => (value == null || value.isEmpty) ? 'Required' : null,
       ),
     ];
   }
@@ -278,7 +320,7 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
     return [
       DropdownButtonFormField<String>(
         value: _selectedRole,
-        decoration: const InputDecoration(labelText: 'Target Role*', border: OutlineInputBorder()),
+        decoration: _inputDeco('Target Role'),
         items: _roles.map((String value) {
           return DropdownMenuItem<String>(value: value, child: Text(value, overflow: TextOverflow.ellipsis));
         }).toList(),
@@ -287,17 +329,17 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
         isExpanded: true,
       ),
       if (_selectedRole == 'Other') ...[
-        const SizedBox(height: 16),
+        const SizedBox(height: 20),
         TextFormField(
           controller: _otherRoleController,
-          decoration: const InputDecoration(labelText: 'Please specify other role*', border: OutlineInputBorder()),
-          validator: (value) => (value == null || value.isEmpty) ? 'This field is required' : null,
+          decoration: _inputDeco('Specify Role'),
+          validator: (value) => (value == null || value.isEmpty) ? 'Required' : null,
         ),
       ],
-      const SizedBox(height: 16),
+      const SizedBox(height: 20),
       TextFormField(
         controller: _skillsController,
-        decoration: const InputDecoration(labelText: 'Key Skills*', hintText: 'Comma-separated, e.g., Python, Flutter', border: OutlineInputBorder()),
+        decoration: _inputDeco('Key Skills', hint: 'Comma-separated, e.g., Python, Flutter'),
         maxLines: 3,
         validator: (value) => (value == null || value.isEmpty) ? 'Please list your skills' : null,
       ),

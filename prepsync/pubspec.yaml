@@ -20,11 +20,13 @@ dependencies:
   simple_animations: ^5.0.2
   percent_indicator: ^4.2.3 
   fl_chart: ^0.68.0       
-  intl: ^0.19.0 
+  intl: ^0.20.2 
   file_picker: ^10.3.8
-   
-            
-
+  speech_to_text: ^7.3.0
+  flutter_tts: ^4.2.5
+  permission_handler: ^12.0.1
+  shared_preferences: ^2.5.4
+  video_player: ^2.11.0
 
 dev_dependencies:
   flutter_test:
@@ -36,12 +38,12 @@ flutter:
   uses-material-design: true
   assets:
     - assets/
-
+    - assets/logo/
+    - assets/videos/idle.mp4
+    - assets/videos/talking.mp4
 
 flutter_native_splash:
   color: "#00A79D"
   image: assets/logo/icon.png
   android: true
   ios: true
-
-
